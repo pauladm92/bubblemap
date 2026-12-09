@@ -15,6 +15,8 @@ import {
   useReactFlow,
   type Connection,
   type EdgeMarker,
+  getNodesBounds,
+  getViewportForBounds,
 } from '@xyflow/react';
 import { nanoid } from 'nanoid';
 import '@xyflow/react/dist/style.css';
@@ -28,8 +30,23 @@ import Legend, { legendEntries } from './components/Legend';
 import MeaningsDialog from './components/MeaningsDialog';
 import { useForceLayout } from './layout/useForceLayout';
 import { ChartContext, type ViewMode } from './ChartContext';
-import { DEFAULT_LINK, DEFAULT_TYPES, EMPTY_LEGEND, type BubbleData, type BubbleNode, type LinkData, type LinkEdge, type LineStyle, type Shape } from './types';
-import { loadChart, saveChart, type SavedChart } from './storage';
+import { DEFAULT_LINK, type BubbleData, type BubbleNode, type LinkData, type LinkEdge, type LineStyle, type Shape } from './types';
+import {
+  chartFromFile,
+  chartToFile,
+  deleteChart,
+  download,
+  listCharts,
+  loadChart,
+  newChart,
+  openInitialChart,
+  safeFilename,
+  saveChart,
+  setCurrentId,
+  type SavedChart,
+} from './storage';
+import { ChartsMenu } from './components/ChartsMenu';
+import { toPng } from 'html-to-image';
 
 const nodeTypes = { bubble: BubbleNodeView };
 const edgeTypes = { link: LinkEdgeView };
@@ -50,7 +67,13 @@ export function withMarkers(e: LinkEdge): LinkEdge {
 
 const STRENGTH_LABEL = (s: number) => (s === 0 ? 'Off' : s < 35 ? 'Gentle' : s < 70 ? 'Medium' : 'Strong');
 
-function Editor({ initial }: { initial: SavedChart }) {
+interface EditorProps {
+  initial: SavedChart;
+  onSwitch: (c: SavedChart) => void;
+  onDeleted: (id: string) => void;
+}
+
+function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<BubbleNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>(initial.edges.map(withMarkers));
   const [title, setTitle] = useState(initial.title);
@@ -70,13 +93,14 @@ function Editor({ initial }: { initial: SavedChart }) {
   // Autosave to this browser. Throttled (not debounced) so a running layout can't starve it.
   const latest = useRef<SavedChart>(initial);
   const dirty = useRef(false);
+  const deleted = useRef(false);
   useEffect(() => {
     latest.current = { ...initial, title, nodes, edges, bubbleTypes, view, layout: { strength }, legend, showLegend };
     dirty.current = true;
   }, [initial, title, nodes, edges, bubbleTypes, view, strength, legend, showLegend]);
   useEffect(() => {
     const flush = () => {
-      if (!dirty.current) return;
+      if (!dirty.current || deleted.current) return;
       dirty.current = false;
       saveChart(latest.current);
     };
@@ -168,6 +192,62 @@ function Editor({ initial }: { initial: SavedChart }) {
     layout.kick(0.8);
   };
 
+  const exportImage = async () => {
+    const el = document.querySelector<HTMLElement>('.react-flow__viewport');
+    if (!el || nodes.length === 0) return;
+    const bounds = getNodesBounds(nodes);
+    const pad = 60;
+    const scale = 2;
+    const width = Math.min(8000, (bounds.width + pad * 2) * scale);
+    const height = Math.min(8000, (bounds.height + pad * 2) * scale);
+    const vp = getViewportForBounds(bounds, width, height, 0.05, 4, pad * scale);
+    const legendEl = document.querySelector<HTMLElement>('.legend-card');
+    const url = await toPng(el, {
+      backgroundColor: '#f8fafc',
+      width,
+      height,
+      pixelRatio: 1,
+      style: { width: `${width}px`, height: `${height}px`, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
+    });
+    const img = await new Promise<HTMLImageElement>((res) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.src = url;
+    });
+    // Add title and legend so the picture explains itself.
+    const legendUrl = legendEl && entries.length ? await toPng(legendEl, { pixelRatio: scale, filter: (n) => !(n instanceof HTMLElement && n.classList.contains('link-btn')) }) : null;
+    let li: HTMLImageElement | null = null;
+    if (legendUrl) {
+      li = await new Promise<HTMLImageElement>((res) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.src = legendUrl;
+      });
+    }
+    const head = 60 * scale;
+    const side = li ? li.width + 32 * scale : 0;
+    const canvas = document.createElement('canvas');
+    canvas.width = width + side;
+    canvas.height = Math.max(height, li ? li.height + 32 * scale : 0) + head;
+    const g = canvas.getContext('2d')!;
+    g.fillStyle = '#f8fafc';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#0f172a';
+    g.font = `700 ${22 * scale}px Inter, system-ui, sans-serif`;
+    g.fillText(title || 'Untitled chart', 24 * scale, 40 * scale);
+    g.drawImage(img, 0, head);
+    if (li) g.drawImage(li, width + 8 * scale, head + 16 * scale);
+    canvas.toBlob((b) => b && download(b, `${safeFilename(title)}.png`), 'image/png');
+  };
+
+  const exportFile = () => download(chartToFile(latest.current), `${safeFilename(title)}.bubblemap.json`);
+
+  const switchTo = (c: SavedChart) => {
+    saveChart(latest.current);
+    dirty.current = false;
+    onSwitch(c);
+  };
+
   const nodeTitle = useCallback((id: string) => nodes.find((n) => n.id === id)?.data.title || 'Untitled', [nodes]);
   const ctx = useMemo(() => ({ bubbleTypes, view, legend }), [bubbleTypes, view, legend]);
   const entries = useMemo(() => legendEntries(legend, bubbleTypes), [legend, bubbleTypes]);
@@ -201,6 +281,36 @@ function Editor({ initial }: { initial: SavedChart }) {
               <path d="M8.8 8.2 11.6 15.3M8.9 6.8 15.4 6.2M16.9 8.3 14.3 15.4" stroke="#94a3b8" strokeWidth="1.4" />
             </svg>
           </div>
+          <ChartsMenu
+            currentId={initial.id}
+            list={listCharts}
+            onOpen={(id) => {
+              const c = loadChart(id);
+              if (c) switchTo(c);
+            }}
+            onNew={() => {
+              const c = newChart();
+              c.bubbleTypes = bubbleTypes;
+              c.legend = legend;
+              switchTo(c);
+            }}
+            onDuplicate={() => switchTo({ ...latest.current, id: nanoid(10), title: `${title || 'Untitled chart'} (copy)` })}
+            onDelete={(id) => {
+              if (id === initial.id) {
+                deleted.current = true;
+                onDeleted(id);
+              } else deleteChart(id);
+            }}
+            onImport={async (f) => {
+              try {
+                switchTo(await chartFromFile(f));
+              } catch (err) {
+                window.alert(err instanceof Error ? err.message : 'Could not open that file.');
+              }
+            }}
+            onExportFile={exportFile}
+            onExportImage={exportImage}
+          />
           <input
             className="chart-title"
             value={title}
@@ -354,20 +464,21 @@ function Editor({ initial }: { initial: SavedChart }) {
 }
 
 export default function App() {
-  const [initial] = useState<SavedChart>(() => loadChart() ?? {
-    id: nanoid(10),
-    title: 'My first map',
-    nodes: [],
-    edges: [],
-    bubbleTypes: DEFAULT_TYPES,
-    view: 'compact',
-    layout: { strength: 50 },
-    legend: EMPTY_LEGEND,
-    showLegend: true,
-  });
+  const [chart, setChart] = useState<SavedChart>(() => openInitialChart());
+  const open = useCallback((c: SavedChart) => {
+    saveChart(c);
+    setCurrentId(c.id);
+    setChart(c);
+  }, []);
+  const onDeleted = useCallback((id: string) => {
+    deleteChart(id);
+    const next = listCharts()[0];
+    const c = (next && loadChart(next.id)) || newChart('My first map');
+    open(c);
+  }, [open]);
   return (
-    <ReactFlowProvider>
-      <Editor initial={initial} />
+    <ReactFlowProvider key={chart.id}>
+      <Editor initial={chart} onSwitch={open} onDeleted={onDeleted} />
     </ReactFlowProvider>
   );
 }

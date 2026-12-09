@@ -419,3 +419,37 @@ svg.bubble-outline { box-shadow: none; filter: drop-shadow(0 2px 3px rgba(15, 23
 .meaning-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .meaning-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px 3px 5px; font-size: 12.5px; font-weight: 550; cursor: pointer; }
 .meaning-chip.on { border-color: var(--ink); background: #f8fafc; }
+
+/* ---------- menus ---------- */
+.menu-anchor { position: relative; }
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  z-index: 40;
+  animation: pop 0.12s ease;
+}
+.charts-menu { width: 360px; padding: 12px; }
+.menu-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chart-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.chart-list li { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+.chart-list li:hover { background: #f8fafc; }
+.chart-list li.current { background: var(--accent-soft); }
+.chart-item { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 0; background: none; padding: 8px 10px; text-align: left; cursor: pointer; min-width: 0; }
+.chart-name { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-meta { font-size: 12px; color: var(--muted); }
+.menu-note { font-size: 12px; color: var(--muted); margin: 10px 2px 0; line-height: 1.4; }
+.export-menu { width: 300px; padding: 6px; left: auto; right: 0; }
+.menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; border: 0; background: none; padding: 9px 10px; border-radius: 8px; cursor: pointer; text-align: left; }
+.menu-item:hover { background: #f1f5f9; }
+.menu-item strong { font-size: 14px; }
+.menu-item span { font-size: 12px; color: var(--muted); }
+.chart-title { width: 240px; }
+@media (max-width: 1100px) {
+  .toolbar-label, .strength-value { display: none; }
+  .chart-title { width: 160px; }
+}

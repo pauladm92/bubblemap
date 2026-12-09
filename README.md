@@ -8,7 +8,8 @@ A simple tool for making nice-looking, information-rich flow charts.
 - **Auto-layout** pushes bubbles apart and pulls connected ones together. The slider sets how strongly, from Off to Strong. A bubble you drag stays pinned where you drop it; **Unpin all** lets the layout move everything again.
 - **Titles / Preview / Full notes** chooses how much information each bubble shows.
 - **Meanings** lets you say what colours, shapes, line styles and bubble types mean (for example, red = key word). The legend in the bottom-left corner shows only the meanings you've defined, and you can show or hide it. You can also add, rename and resize bubble types there.
-- Your chart autosaves in this browser.
+- **My charts** keeps as many charts as you like. Each autosaves in this browser. You can start a new chart, duplicate one, delete one, or open a chart file.
+- **Export** downloads a PNG picture of the whole chart (with its title and legend) or a chart file (.json) you can back up or move to another device.
 
 ## Develop
 
