@@ -6,7 +6,8 @@ A simple tool for making nice-looking, information-rich flow charts.
 - Click a bubble to open its side panel and write detailed notes with basic formatting.
 - Drag from the small dot on a bubble's edge to another bubble to connect them. Click a line to change its style, arrows, path, thickness, colour or label.
 - **Auto-layout** pushes bubbles apart and pulls connected ones together. The slider sets how strongly, from Off to Strong. A bubble you drag stays pinned where you drop it; **Unpin all** lets the layout move everything again.
-- **Titles / With notes** switches between a compact view and one that previews each bubble's notes.
+- **Titles / Preview / Full notes** chooses how much information each bubble shows.
+- **Meanings** lets you say what colours, shapes, line styles and bubble types mean (for example, red = key word). The legend in the bottom-left corner shows only the meanings you've defined, and you can show or hide it. You can also add, rename and resize bubble types there.
 - Your chart autosaves in this browser.
 
 ## Develop

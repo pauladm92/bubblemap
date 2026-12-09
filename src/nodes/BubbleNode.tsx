@@ -53,7 +53,7 @@ function BubbleNodeView({ data, selected }: NodeProps<BubbleNodeT>) {
     <div
       className={`bubble ${selected ? 'is-selected' : ''}`}
       style={{
-        width: box.width,
+        width: view === 'full' && hasDetails ? Math.max(box.width, 240) : box.width,
         height: 'height' in box ? box.height : undefined,
         minHeight: 'minHeight' in box ? box.minHeight : undefined,
         padding: box.pad,
@@ -87,14 +87,14 @@ function BubbleNodeView({ data, selected }: NodeProps<BubbleNodeT>) {
 
       <div className="bubble-content">
         <div className="bubble-title">{data.title || 'Untitled'}</div>
-        {view === 'detailed' && hasDetails && (
-          <div className="bubble-preview" dangerouslySetInnerHTML={{ __html: data.details }} />
+        {view !== 'compact' && hasDetails && (
+          <div className={`bubble-preview ${view === 'full' ? 'full' : ''}`} dangerouslySetInnerHTML={{ __html: data.details }} />
         )}
       </div>
 
       {(hasDetails || data.pinned) && (
         <div className="bubble-badges" style={{ color: stroke }}>
-          {hasDetails && view !== 'detailed' && <span title="Has notes">≡</span>}
+          {hasDetails && view === 'compact' && <span title="Has notes">≡</span>}
           {data.pinned && <span title="Pinned in place">📌</span>}
         </div>
       )}

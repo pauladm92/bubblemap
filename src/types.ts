@@ -11,7 +11,18 @@ export interface BubbleType {
   size: BubbleSize;
   shape: Shape;
   color: string;
+  /** Optional meaning; when set, the type appears in the legend. */
+  meaning?: string;
 }
+
+/** What the user says each visual property means. Only non-empty meanings show in the legend. */
+export interface LegendMeanings {
+  colors: Record<string, string>;
+  shapes: Partial<Record<Shape, string>>;
+  lines: Partial<Record<LineStyle, string>>;
+}
+
+export const EMPTY_LEGEND: LegendMeanings = { colors: {}, shapes: {}, lines: {} };
 
 export interface BubbleData extends Record<string, unknown> {
   title: string;

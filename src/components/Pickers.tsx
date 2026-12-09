@@ -1,30 +1,55 @@
 import { PALETTE, SHAPES, type Shape } from '../types';
+import { useChart } from '../ChartContext';
 
 export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  const { legend } = useChart();
+  const v = value.toLowerCase();
+  const meaningful = Object.entries(legend.colors).filter(([, m]) => m.trim());
+  const swatches = Array.from(new Set([...meaningful.map(([c]) => c.toLowerCase()), ...PALETTE]));
+  const isCustom = !swatches.includes(v);
   return (
-    <div className="swatches" role="radiogroup" aria-label="Colour">
-      {PALETTE.map((c) => (
-        <button
-          key={c}
-          type="button"
-          role="radio"
-          aria-checked={value.toLowerCase() === c}
-          aria-label={c}
-          className={`swatch ${value.toLowerCase() === c ? 'on' : ''}`}
-          style={{ background: c }}
-          onClick={() => onChange(c)}
-        />
-      ))}
-      <label className="swatch swatch-custom" title="Custom colour" style={{ background: PALETTE.includes(value.toLowerCase()) ? undefined : value }}>
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Custom colour" />
-        {PALETTE.includes(value.toLowerCase()) && <span>+</span>}
-      </label>
+    <div className="color-picker">
+      {meaningful.length > 0 && (
+        <div className="meaning-chips" aria-label="Colours with a meaning">
+          {meaningful.map(([c, m]) => (
+            <button
+              key={c}
+              type="button"
+              className={`meaning-chip ${v === c.toLowerCase() ? 'on' : ''}`}
+              onClick={() => onChange(c)}
+              title={`Use ${m}`}
+            >
+              <span className="legend-dot" style={{ background: c }} />
+              {m}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="swatches" role="radiogroup" aria-label="Colour">
+        {swatches.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={v === c}
+            aria-label={legend.colors[c] || c}
+            title={legend.colors[c] || c}
+            className={`swatch ${v === c ? 'on' : ''}`}
+            style={{ background: c }}
+            onClick={() => onChange(c)}
+          />
+        ))}
+        <label className={`swatch swatch-custom ${isCustom ? 'on' : ''}`} title="Custom colour" style={{ background: isCustom ? value : undefined }}>
+          <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Custom colour" />
+          {!isCustom && <span>+</span>}
+        </label>
+      </div>
     </div>
   );
 }
 
-function ShapeIcon({ shape }: { shape: Shape }) {
-  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6 };
+export function ShapeIcon({ shape, filled }: { shape: Shape; filled?: boolean }) {
+  const common = { fill: filled ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: 1.6 };
   switch (shape) {
     case 'rectangle':
       return <rect x="3" y="6" width="22" height="14" rx="1" {...common} />;

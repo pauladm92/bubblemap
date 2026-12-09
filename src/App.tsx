@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -24,9 +24,11 @@ import BubbleNodeView from './nodes/BubbleNode';
 import LinkEdgeView from './edges/LinkEdge';
 import AddBubbleDialog from './components/AddBubbleDialog';
 import SidePanel from './components/SidePanel';
+import Legend, { legendEntries } from './components/Legend';
+import MeaningsDialog from './components/MeaningsDialog';
 import { useForceLayout } from './layout/useForceLayout';
 import { ChartContext, type ViewMode } from './ChartContext';
-import { DEFAULT_LINK, DEFAULT_TYPES, type BubbleData, type BubbleNode, type LinkData, type LinkEdge } from './types';
+import { DEFAULT_LINK, DEFAULT_TYPES, EMPTY_LEGEND, type BubbleData, type BubbleNode, type LinkData, type LinkEdge, type LineStyle, type Shape } from './types';
 import { loadChart, saveChart, type SavedChart } from './storage';
 
 const nodeTypes = { bubble: BubbleNodeView };
@@ -54,7 +56,10 @@ function Editor({ initial }: { initial: SavedChart }) {
   const [title, setTitle] = useState(initial.title);
   const [strength, setStrength] = useState(initial.layout.strength);
   const [view, setView] = useState<ViewMode>(initial.view);
-  const [bubbleTypes] = useState(initial.bubbleTypes);
+  const [bubbleTypes, setBubbleTypes] = useState(initial.bubbleTypes);
+  const [legend, setLegend] = useState(initial.legend);
+  const [showLegend, setShowLegend] = useState(initial.showLegend);
+  const [editingMeanings, setEditingMeanings] = useState(false);
   const [adding, setAdding] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -62,13 +67,30 @@ function Editor({ initial }: { initial: SavedChart }) {
 
   const layout = useForceLayout(nodes, edges, setNodes, strength);
 
-  // Autosave to this browser.
+  // Autosave to this browser. Throttled (not debounced) so a running layout can't starve it.
+  const latest = useRef<SavedChart>(initial);
+  const dirty = useRef(false);
   useEffect(() => {
-    const t = setTimeout(() => {
-      saveChart({ ...initial, title, nodes, edges, bubbleTypes, view, layout: { strength } });
-    }, 400);
-    return () => clearTimeout(t);
-  }, [initial, title, nodes, edges, bubbleTypes, view, strength]);
+    latest.current = { ...initial, title, nodes, edges, bubbleTypes, view, layout: { strength }, legend, showLegend };
+    dirty.current = true;
+  }, [initial, title, nodes, edges, bubbleTypes, view, strength, legend, showLegend]);
+  useEffect(() => {
+    const flush = () => {
+      if (!dirty.current) return;
+      dirty.current = false;
+      saveChart(latest.current);
+    };
+    const timer = setInterval(flush, 600);
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHide);
+      flush();
+    };
+  }, []);
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
   const selectedEdge = edges.find((e) => e.id === selectedEdgeId);
@@ -147,7 +169,24 @@ function Editor({ initial }: { initial: SavedChart }) {
   };
 
   const nodeTitle = useCallback((id: string) => nodes.find((n) => n.id === id)?.data.title || 'Untitled', [nodes]);
-  const ctx = useMemo(() => ({ bubbleTypes, view }), [bubbleTypes, view]);
+  const ctx = useMemo(() => ({ bubbleTypes, view, legend }), [bubbleTypes, view, legend]);
+  const entries = useMemo(() => legendEntries(legend, bubbleTypes), [legend, bubbleTypes]);
+  const usage = useMemo(() => {
+    const colors = new Set<string>();
+    const shapes = new Set<Shape>();
+    const lines = new Set<LineStyle>();
+    const types: Record<string, number> = {};
+    for (const n of nodes) {
+      colors.add(n.data.color.toLowerCase());
+      shapes.add(n.data.shape);
+      types[n.data.typeId] = (types[n.data.typeId] ?? 0) + 1;
+    }
+    for (const e of edges) if (e.data) {
+      colors.add(e.data.color.toLowerCase());
+      lines.add(e.data.lineStyle);
+    }
+    return { colors: [...colors], shapes, lines, types };
+  }, [nodes, edges]);
   const pinnedCount = nodes.filter((n) => n.data.pinned).length;
 
   return (
@@ -189,10 +228,20 @@ function Editor({ initial }: { initial: SavedChart }) {
             Unpin all{pinnedCount ? ` (${pinnedCount})` : ''}
           </button>
 
+          <button className="btn small" onClick={() => setEditingMeanings(true)} title="Say what colours, shapes, lines and bubble types mean">
+            Meanings
+          </button>
+
           <div className="segmented small" role="radiogroup" aria-label="View">
-            {(['compact', 'detailed'] as ViewMode[]).map((v) => (
-              <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
-                {v === 'compact' ? 'Titles' : 'With notes'}
+            {(
+              [
+                ['compact', 'Titles', 'Titles only'],
+                ['detailed', 'Preview', 'Titles with a short preview of the notes'],
+                ['full', 'Full notes', 'Show all notes inside each bubble'],
+              ] as [ViewMode, string, string][]
+            ).map(([v, label, tip]) => (
+              <button key={v} role="radio" aria-checked={view === v} title={tip} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+                {label}
               </button>
             ))}
           </div>
@@ -255,6 +304,13 @@ function Editor({ initial }: { initial: SavedChart }) {
             </div>
           )}
 
+          <Legend
+            entries={entries}
+            open={showLegend}
+            onToggle={() => setShowLegend((o) => !o)}
+            onEdit={() => setEditingMeanings(true)}
+          />
+
           <button className="fab" aria-label="Add a bubble" title="Add a bubble" onClick={() => setAdding(true)}>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden>
               <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
@@ -278,6 +334,19 @@ function Editor({ initial }: { initial: SavedChart }) {
           onReverseEdge={reverseEdge}
         />
 
+        <MeaningsDialog
+          open={editingMeanings}
+          onClose={() => setEditingMeanings(false)}
+          legend={legend}
+          onLegendChange={setLegend}
+          bubbleTypes={bubbleTypes}
+          onTypesChange={setBubbleTypes}
+          usedColors={usage.colors}
+          usedShapes={usage.shapes}
+          usedLines={usage.lines}
+          typeUsage={usage.types}
+        />
+
         <AddBubbleDialog open={adding} bubbleTypes={bubbleTypes} onCancel={() => setAdding(false)} onCreate={createBubble} />
       </div>
     </ChartContext.Provider>
@@ -293,6 +362,8 @@ export default function App() {
     bubbleTypes: DEFAULT_TYPES,
     view: 'compact',
     layout: { strength: 50 },
+    legend: EMPTY_LEGEND,
+    showLegend: true,
   });
   return (
     <ReactFlowProvider>

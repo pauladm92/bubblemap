@@ -125,6 +125,8 @@ svg.bubble-outline { box-shadow: none; filter: drop-shadow(0 2px 3px rgba(15, 23
   opacity: 0.92;
   mask-image: linear-gradient(to bottom, #000 75%, transparent);
 }
+.bubble-preview.full { max-height: none; mask-image: none; font-size: 12.5px; }
+.bubble-preview a { color: inherit; }
 .bubble-preview :is(p, ul, ol, h2, h3, blockquote) { margin: 0 0 4px; }
 .bubble-preview :is(h2, h3) { font-size: 12.5px; }
 .bubble-preview ul, .bubble-preview ol { padding-left: 16px; }
@@ -345,3 +347,75 @@ svg.bubble-outline { box-shadow: none; filter: drop-shadow(0 2px 3px rgba(15, 23
 .rte-content blockquote { border-left: 3px solid #cbd5e1; padding-left: 10px; color: #475569; }
 .rte-content a { color: var(--accent); }
 .rte.is-empty .rte-content::before { content: attr(data-placeholder); color: #94a3b8; position: absolute; pointer-events: none; }
+
+/* ---------- legend ---------- */
+.legend-wrap {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.legend-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.25);
+  padding: 10px 14px 12px;
+  min-width: 190px;
+  max-width: 300px;
+  max-height: 46vh;
+  overflow-y: auto;
+  animation: pop 0.14s ease;
+}
+.legend-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+.legend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.legend-list li { display: flex; align-items: center; gap: 9px; }
+.legend-sym { width: 30px; display: grid; place-items: center; flex: none; }
+.legend-empty { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; line-height: 1.45; }
+.legend-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.15); flex: none; }
+.legend-dot.big { width: 24px; height: 24px; }
+.legend-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.legend-toggle.on { border-color: #bfdbfe; background: var(--accent-soft); }
+.link-btn { border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; padding: 0; }
+
+/* ---------- meanings dialog ---------- */
+.modal.wide { width: min(760px, 95vw); }
+.modal-tabs { padding: 12px 18px 0; }
+.small-print { font-size: 12.5px; margin: 8px 0 0; }
+.meanings { display: flex; flex-direction: column; gap: 8px; min-height: 300px; }
+.meaning-row { display: grid; grid-template-columns: 34px 1fr 28px; align-items: center; gap: 10px; }
+.meaning-row > svg { justify-self: center; }
+.row-spacer { width: 28px; }
+.meaning-add { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-left: 4px; }
+.meaning-add .swatch { overflow: hidden; }
+.meaning-add .swatch input, .type-look .swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.type-row { display: grid; grid-template-columns: 1.1fr auto 1.2fr 1.4fr 28px; align-items: center; gap: 10px; }
+.type-head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.type-look { display: flex; align-items: center; gap: 8px; }
+.type-look .swatch { flex: none; overflow: hidden; }
+.type-look select { padding: 6px 8px; }
+.icon-btn:disabled { opacity: 0.3; cursor: default; }
+.meanings > .btn.small { align-self: flex-start; margin-top: 6px; }
+
+/* colour picker meaning chips */
+.color-picker { display: flex; flex-direction: column; gap: 8px; }
+.meaning-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.meaning-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px 3px 5px; font-size: 12.5px; font-weight: 550; cursor: pointer; }
+.meaning-chip.on { border-color: var(--ink); background: #f8fafc; }
