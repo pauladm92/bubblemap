@@ -28,6 +28,8 @@ import AddBubbleDialog from './components/AddBubbleDialog';
 import SidePanel from './components/SidePanel';
 import Legend, { legendEntries } from './components/Legend';
 import MeaningsDialog from './components/MeaningsDialog';
+import NoteReader from './components/NoteReader';
+import Logo from './components/Logo';
 import { useForceLayout } from './layout/useForceLayout';
 import { ChartContext, type ViewMode } from './ChartContext';
 import { DEFAULT_LINK, type BubbleData, type BubbleNode, type LinkData, type LinkEdge, type LineStyle, type Shape } from './types';
@@ -65,15 +67,26 @@ export function withMarkers(e: LinkEdge): LinkEdge {
   };
 }
 
+const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#f8fafc';
+
 const STRENGTH_LABEL = (s: number) => (s === 0 ? 'Off' : s < 35 ? 'Gentle' : s < 70 ? 'Medium' : 'Strong');
 
+export type Mode = 'edit' | 'view';
+export type Theme = 'light' | 'dark';
+
 interface EditorProps {
+  mode: Mode;
+  setMode: (m: Mode) => void;
+  theme: Theme;
+  toggleTheme: () => void;
   initial: SavedChart;
   onSwitch: (c: SavedChart) => void;
   onDeleted: (id: string) => void;
 }
 
-function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
+function Editor({ initial, onSwitch, onDeleted, mode, setMode, theme, toggleTheme }: EditorProps) {
+  const editing = mode === 'edit';
+  const [readingId, setReadingId] = useState<string | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<BubbleNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>(initial.edges.map(withMarkers));
   const [title, setTitle] = useState(initial.title);
@@ -88,7 +101,7 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const rf = useReactFlow<BubbleNode, LinkEdge>();
 
-  const layout = useForceLayout(nodes, edges, setNodes, strength);
+  const layout = useForceLayout(nodes, edges, setNodes, editing ? strength : 0);
 
   // Autosave to this browser. Throttled (not debounced) so a running layout can't starve it.
   const latest = useRef<SavedChart>(initial);
@@ -203,7 +216,7 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
     const vp = getViewportForBounds(bounds, width, height, 0.05, 4, pad * scale);
     const legendEl = document.querySelector<HTMLElement>('.legend-card');
     const url = await toPng(el, {
-      backgroundColor: '#f8fafc',
+      backgroundColor: cssVar('--canvas'),
       width,
       height,
       pixelRatio: 1,
@@ -230,9 +243,9 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
     canvas.width = width + side;
     canvas.height = Math.max(height, li ? li.height + 32 * scale : 0) + head;
     const g = canvas.getContext('2d')!;
-    g.fillStyle = '#f8fafc';
+    g.fillStyle = cssVar('--canvas');
     g.fillRect(0, 0, canvas.width, canvas.height);
-    g.fillStyle = '#0f172a';
+    g.fillStyle = cssVar('--ink');
     g.font = `700 ${22 * scale}px Inter, system-ui, sans-serif`;
     g.fillText(title || 'Untitled chart', 24 * scale, 40 * scale);
     g.drawImage(img, 0, head);
@@ -267,19 +280,15 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
     }
     return { colors: [...colors], shapes, lines, types };
   }, [nodes, edges]);
+  const readingNode = !editing ? nodes.find((n) => n.id === readingId) : undefined;
   const pinnedCount = nodes.filter((n) => n.data.pinned).length;
 
   return (
     <ChartContext.Provider value={ctx}>
-      <div className="app">
+      <div className={`app ${editing ? 'editing' : 'viewing'}`}>
         <header className="topbar">
-          <div className="brand" aria-hidden>
-            <svg viewBox="0 0 24 24" width="22" height="22">
-              <circle cx="6" cy="7" r="3.2" fill="#2563eb" />
-              <circle cx="18" cy="6" r="2.6" fill="#0d9488" />
-              <circle cx="13" cy="18" r="3" fill="#7c3aed" />
-              <path d="M8.8 8.2 11.6 15.3M8.9 6.8 15.4 6.2M16.9 8.3 14.3 15.4" stroke="#94a3b8" strokeWidth="1.4" />
-            </svg>
+          <div className="brand" title="Bubblemap">
+            <Logo size={26} />
           </div>
           <ChartsMenu
             currentId={initial.id}
@@ -315,14 +324,17 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
             className="chart-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            readOnly={!editing}
             aria-label="Chart title"
             placeholder="Untitled chart"
           />
 
           <div className="topbar-spacer" />
 
+          {editing && (
+            <>
           <div className="toolbar-group" title="How strongly bubbles push apart and rearrange themselves">
-            <label htmlFor="strength" className="toolbar-label">Auto-layout</label>
+            <label htmlFor="strength" className="toolbar-label">Layout</label>
             <input
               id="strength"
               type="range"
@@ -341,6 +353,8 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
           <button className="btn small" onClick={() => setEditingMeanings(true)} title="Say what colours, shapes, lines and bubble types mean">
             Meanings
           </button>
+            </>
+          )}
 
           <div className="segmented small" role="radiogroup" aria-label="View">
             {(
@@ -355,6 +369,33 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
               </button>
             ))}
           </div>
+
+          <div className="segmented small mode-toggle" role="radiogroup" aria-label="Mode">
+            <button role="radio" aria-checked={editing} className={editing ? 'on' : ''} onClick={() => setMode('edit')} title="Add and change bubbles and lines">
+              ✎ Edit
+            </button>
+            <button
+              role="radio"
+              aria-checked={!editing}
+              className={!editing ? 'on' : ''}
+              onClick={() => {
+                setSelectedNodeId(null);
+                setSelectedEdgeId(null);
+                setMode('view');
+              }}
+              title="Read-only: click a bubble to read its notes"
+            >
+              👁 View
+            </button>
+          </div>
+
+          <button className="icon-btn theme-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle dark mode">
+            {theme === 'dark' ? (
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><circle cx="12" cy="12" r="4.5" fill="currentColor" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor" /></svg>
+            )}
+          </button>
         </header>
 
         <main className="canvas">
@@ -370,10 +411,12 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
             onNodeDrag={layout.onNodeDrag}
             onNodeDragStop={layout.onNodeDragStop}
             onNodeClick={(_, n) => {
+              if (!editing) return setReadingId(n.id);
               setSelectedNodeId(n.id);
               setSelectedEdgeId(null);
             }}
             onEdgeClick={(_, e) => {
+              if (!editing) return;
               setSelectedEdgeId(e.id);
               setSelectedNodeId(null);
             }}
@@ -383,18 +426,23 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
             }}
             onNodesDelete={(del) => del.some((n) => n.id === selectedNodeId) && setSelectedNodeId(null)}
             onEdgesDelete={(del) => del.some((e) => e.id === selectedEdgeId) && setSelectedEdgeId(null)}
+            nodesDraggable={editing}
+            nodesConnectable={editing}
+            elementsSelectable={editing}
+            edgesFocusable={editing}
+            forceColorMode={theme}
             connectionMode={ConnectionMode.Loose}
             connectionLineType={ConnectionLineType.Straight}
-            connectionLineStyle={{ stroke: '#2563eb', strokeWidth: 2, strokeDasharray: '6 4' }}
+            connectionLineStyle={{ stroke: 'var(--accent)', strokeWidth: 2, strokeDasharray: '6 4' }}
             connectionRadius={40}
             fitView
             fitViewOptions={{ padding: 0.3, maxZoom: 1.2 }}
             minZoom={0.15}
             maxZoom={2.5}
-            deleteKeyCode={['Backspace', 'Delete']}
+            deleteKeyCode={editing ? ['Backspace', 'Delete'] : null}
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color="#cbd5e1" />
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color={theme === 'dark' ? '#26344b' : '#cbd5e1'} />
             <Controls showInteractive={false} position="bottom-right" style={{ marginBottom: 96 }} />
             <MiniMap
               position="top-right"
@@ -402,11 +450,11 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
               zoomable
               nodeColor={(n) => (n.data as BubbleData).color}
               nodeBorderRadius={6}
-              maskColor="rgba(241,245,249,.7)"
+              maskColor={theme === 'dark' ? 'rgba(11,17,32,.7)' : 'rgba(241,245,249,.7)'}
             />
           </ReactFlow>
 
-          {nodes.length === 0 && (
+          {nodes.length === 0 && editing && (
             <div className="empty-hint">
               <h3>Start your map</h3>
               <p>Press <strong>+</strong> to add your first bubble.</p>
@@ -418,14 +466,17 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
             entries={entries}
             open={showLegend}
             onToggle={() => setShowLegend((o) => !o)}
-            onEdit={() => setEditingMeanings(true)}
+            onEdit={editing ? () => setEditingMeanings(true) : undefined}
           />
 
-          <button className="fab" aria-label="Add a bubble" title="Add a bubble" onClick={() => setAdding(true)}>
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden>
-              <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-            </svg>
-          </button>
+          {editing && (
+            <button className="fab" aria-label="Add a bubble" title="Add a bubble" onClick={() => setAdding(true)}>
+              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden>
+                <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+          {!editing && nodes.length > 0 && <div className="view-hint">View mode · click a bubble to read it</div>}
         </main>
 
         <SidePanel
@@ -457,14 +508,47 @@ function Editor({ initial, onSwitch, onDeleted }: EditorProps) {
           typeUsage={usage.types}
         />
 
+        {readingNode && (
+          <NoteReader
+            node={readingNode}
+            nodes={nodes}
+            edges={edges}
+            bubbleTypes={bubbleTypes}
+            colorMeaning={legend.colors[readingNode.data.color.toLowerCase()]?.trim() || undefined}
+            onNavigate={(id) => {
+              setReadingId(id);
+              const n = nodes.find((x) => x.id === id);
+              if (n) rf.setCenter(n.position.x + (n.measured?.width ?? 150) / 2, n.position.y + (n.measured?.height ?? 50) / 2, { duration: 400, zoom: rf.getZoom() });
+            }}
+            onClose={() => setReadingId(null)}
+          />
+        )}
+
         <AddBubbleDialog open={adding} bubbleTypes={bubbleTypes} onCancel={() => setAdding(false)} onCreate={createBubble} />
       </div>
     </ChartContext.Provider>
   );
 }
 
+function initialTheme(): Theme {
+  const saved = localStorage.getItem('bubblemap:theme');
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 export default function App() {
   const [chart, setChart] = useState<SavedChart>(() => openInitialChart());
+  const [mode, setModeState] = useState<Mode>(() => (localStorage.getItem('bubblemap:mode') === 'view' ? 'view' : 'edit'));
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('bubblemap:theme', theme);
+  }, [theme]);
+  const setMode = useCallback((m: Mode) => {
+    localStorage.setItem('bubblemap:mode', m);
+    setModeState(m);
+  }, []);
+  const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
   const open = useCallback((c: SavedChart) => {
     saveChart(c);
     setCurrentId(c.id);
@@ -478,7 +562,7 @@ export default function App() {
   }, [open]);
   return (
     <ReactFlowProvider key={chart.id}>
-      <Editor initial={chart} onSwitch={open} onDeleted={onDeleted} />
+      <Editor initial={chart} onSwitch={open} onDeleted={onDeleted} mode={mode} setMode={setMode} theme={theme} toggleTheme={toggleTheme} />
     </ReactFlowProvider>
   );
 }

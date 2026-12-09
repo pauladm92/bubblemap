@@ -11,6 +11,9 @@ A simple tool for making nice-looking, information-rich flow charts.
 - **My charts** keeps as many charts as you like. Each autosaves in this browser. You can start a new chart, duplicate one, delete one, or open a chart file.
 - **Export** downloads a PNG picture of the whole chart (with its title and legend) or a chart file (.json) you can back up or move to another device.
 
+- **Edit / View**: View mode is read-only. Clicking a bubble opens a large, easy-to-read card with its notes and links to connected bubbles.
+- **Light / dark** theme toggle in the top-right corner.
+
 ## Develop
 
 ```bash

@@ -42,7 +42,7 @@ interface Props {
   entries: LegendEntry[];
   open: boolean;
   onToggle: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }
 
 export default function Legend({ entries, open, onToggle, onEdit }: Props) {
@@ -52,11 +52,11 @@ export default function Legend({ entries, open, onToggle, onEdit }: Props) {
         <div className="legend-card" role="region" aria-label="Legend">
           <div className="legend-head">
             <span>Legend</span>
-            <button className="link-btn" onClick={onEdit}>Edit</button>
+            {onEdit && <button className="link-btn" onClick={onEdit}>Edit</button>}
           </div>
           {entries.length === 0 ? (
             <p className="legend-empty">
-              Nothing here yet. Use <strong>Edit</strong> to say what your colours, shapes and lines mean.
+              {onEdit ? <>Nothing here yet. Use <strong>Edit</strong> to say what your colours, shapes and lines mean.</> : 'No meanings defined for this chart.'}
             </p>
           ) : (
             <ul className="legend-list">

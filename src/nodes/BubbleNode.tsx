@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import type { BubbleNode as BubbleNodeT, BubbleSize, Shape } from '../types';
-import { readableText, tint } from '../geometry';
+import { readableText } from '../geometry';
 import { useChart } from '../ChartContext';
 
 const SIZE: Record<BubbleSize, { w: number; minH: number; font: number; weight: number }> = {
@@ -43,9 +43,10 @@ function BubbleNodeView({ data, selected }: NodeProps<BubbleNodeT>) {
   const s = SIZE[size];
   const box = shapeBox(data.shape, size);
 
-  const fill = data.fill === 'solid' ? data.color : data.fill === 'soft' ? tint(data.color, 0.82) : '#ffffff';
+  const fill =
+    data.fill === 'solid' ? data.color : data.fill === 'soft' ? `color-mix(in srgb, ${data.color} 18%, var(--panel))` : 'var(--panel)';
   const stroke = data.color;
-  const text = data.fill === 'solid' ? readableText(data.color) : '#0f172a';
+  const text = data.fill === 'solid' ? readableText(data.color) : 'var(--ink)';
   const isPolygon = data.shape === 'diamond' || data.shape === 'hexagon';
   const hasDetails = data.details && data.details.replace(/<[^>]*>/g, '').trim().length > 0;
 
@@ -67,8 +68,7 @@ function BubbleNodeView({ data, selected }: NodeProps<BubbleNodeT>) {
         <svg className="bubble-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <polygon
             points={data.shape === 'diamond' ? '50,1 99,50 50,99 1,50' : '22,1 78,1 99,50 78,99 22,99 1,50'}
-            fill={fill}
-            stroke={stroke}
+            style={{ fill, stroke }}
             strokeWidth={selected ? 3.5 : 2}
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"
