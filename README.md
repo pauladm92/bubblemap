@@ -1,0 +1,20 @@
+# Bubblemap
+
+A simple tool for making nice-looking, information-rich flow charts.
+
+- Add bubbles with the **+** button. Choose a type (Topic, Subtopic, Detail), shape, colour and fill.
+- Click a bubble to open its side panel and write detailed notes with basic formatting.
+- Drag from the small dot on a bubble's edge to another bubble to connect them. Click a line to change its style, arrows, path, thickness, colour or label.
+- **Auto-layout** pushes bubbles apart and pulls connected ones together. The slider sets how strongly, from Off to Strong. A bubble you drag stays pinned where you drop it; **Unpin all** lets the layout move everything again.
+- **Titles / With notes** switches between a compact view and one that previews each bubble's notes.
+- Your chart autosaves in this browser.
+
+## Develop
+
+```bash
+npm install
+npm run dev     # local dev server
+npm run build   # production build in dist/
+```
+
+Built with React, Vite, React Flow, d3-force and Tiptap.
