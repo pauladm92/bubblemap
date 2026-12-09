@@ -7,6 +7,7 @@ export interface ChartContextValue {
   bubbleTypes: BubbleType[];
   view: ViewMode;
   legend: LegendMeanings;
+  readingId?: string | null;
 }
 
 export const ChartContext = createContext<ChartContextValue>({ bubbleTypes: [], view: 'compact', legend: EMPTY_LEGEND });

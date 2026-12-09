@@ -262,7 +262,7 @@ function Editor({ initial, onSwitch, onDeleted, mode, setMode, theme, toggleThem
   };
 
   const nodeTitle = useCallback((id: string) => nodes.find((n) => n.id === id)?.data.title || 'Untitled', [nodes]);
-  const ctx = useMemo(() => ({ bubbleTypes, view, legend }), [bubbleTypes, view, legend]);
+  const ctx = useMemo(() => ({ bubbleTypes, view, legend, readingId: editing ? null : readingId }), [bubbleTypes, view, legend, editing, readingId]);
   const entries = useMemo(() => legendEntries(legend, bubbleTypes), [legend, bubbleTypes]);
   const usage = useMemo(() => {
     const colors = new Set<string>();
@@ -411,7 +411,12 @@ function Editor({ initial, onSwitch, onDeleted, mode, setMode, theme, toggleThem
             onNodeDrag={layout.onNodeDrag}
             onNodeDragStop={layout.onNodeDragStop}
             onNodeClick={(_, n) => {
-              if (!editing) return setReadingId(n.id);
+              if (!editing) {
+                setReadingId(n.id);
+                // Keep the bubble in view once the reading panel has opened.
+                setTimeout(() => rf.setCenter(n.position.x + (n.measured?.width ?? 150) / 2, n.position.y + (n.measured?.height ?? 50) / 2, { duration: 350, zoom: rf.getZoom() }), 60);
+                return;
+              }
               setSelectedNodeId(n.id);
               setSelectedEdgeId(null);
             }}
@@ -421,6 +426,7 @@ function Editor({ initial, onSwitch, onDeleted, mode, setMode, theme, toggleThem
               setSelectedNodeId(null);
             }}
             onPaneClick={() => {
+              setReadingId(null);
               setSelectedNodeId(null);
               setSelectedEdgeId(null);
             }}
@@ -479,36 +485,23 @@ function Editor({ initial, onSwitch, onDeleted, mode, setMode, theme, toggleThem
           {!editing && nodes.length > 0 && <div className="view-hint">View mode · click a bubble to read it</div>}
         </main>
 
-        <SidePanel
-          node={selectedNode}
-          edge={selectedEdge}
-          nodeTitle={nodeTitle}
-          bubbleTypes={bubbleTypes}
-          onClose={() => {
-            setSelectedNodeId(null);
-            setSelectedEdgeId(null);
-          }}
-          onNodeChange={updateNode}
-          onEdgeChange={updateEdge}
-          onDeleteNode={deleteNode}
-          onDeleteEdge={deleteEdge}
-          onReverseEdge={reverseEdge}
-        />
-
-        <MeaningsDialog
-          open={editingMeanings}
-          onClose={() => setEditingMeanings(false)}
-          legend={legend}
-          onLegendChange={setLegend}
-          bubbleTypes={bubbleTypes}
-          onTypesChange={setBubbleTypes}
-          usedColors={usage.colors}
-          usedShapes={usage.shapes}
-          usedLines={usage.lines}
-          typeUsage={usage.types}
-        />
-
-        {readingNode && (
+        {editing ? (
+          <SidePanel
+            node={selectedNode}
+            edge={selectedEdge}
+            nodeTitle={nodeTitle}
+            bubbleTypes={bubbleTypes}
+            onClose={() => {
+              setSelectedNodeId(null);
+              setSelectedEdgeId(null);
+            }}
+            onNodeChange={updateNode}
+            onEdgeChange={updateEdge}
+            onDeleteNode={deleteNode}
+            onDeleteEdge={deleteEdge}
+            onReverseEdge={reverseEdge}
+          />
+        ) : readingNode ? (
           <NoteReader
             node={readingNode}
             nodes={nodes}
@@ -522,7 +515,22 @@ function Editor({ initial, onSwitch, onDeleted, mode, setMode, theme, toggleThem
             }}
             onClose={() => setReadingId(null)}
           />
+        ) : (
+          <aside className="reader-closed" />
         )}
+
+        <MeaningsDialog
+          open={editingMeanings}
+          onClose={() => setEditingMeanings(false)}
+          legend={legend}
+          onLegendChange={setLegend}
+          bubbleTypes={bubbleTypes}
+          onTypesChange={setBubbleTypes}
+          usedColors={usage.colors}
+          usedShapes={usage.shapes}
+          usedLines={usage.lines}
+          typeUsage={usage.types}
+        />
 
         <AddBubbleDialog open={adding} bubbleTypes={bubbleTypes} onCancel={() => setAdding(false)} onCreate={createBubble} />
       </div>

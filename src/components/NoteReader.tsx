@@ -39,8 +39,7 @@ export default function NoteReader({ node, nodes, edges, bubbleTypes, colorMeani
   );
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
-      <article className="reader" role="dialog" aria-modal="true" aria-label={d.title} onMouseDown={(e) => e.stopPropagation()}>
+    <aside className="reader" aria-label={d.title}>
         <header className="reader-head" style={{ background: d.color, color: readableText(d.color) }}>
           <div className="reader-tags">
             {type && <span className="reader-tag">{type.name}</span>}
@@ -72,7 +71,6 @@ export default function NoteReader({ node, nodes, edges, bubbleTypes, colorMeani
             </div>
           )}
         </div>
-      </article>
-    </div>
+    </aside>
   );
 }

@@ -12,7 +12,7 @@ export const LOGO_VARIANTS: { id: LogoVariant; name: string; idea: string }[] = 
   { id: 'orbit', name: 'Orbit', idea: 'A central bubble with a smaller idea circling it' },
 ];
 
-export default function Logo({ size = 24, variant = 'speech' }: { size?: number; variant?: LogoVariant }) {
+export default function Logo({ size = 24, variant = 'notes' }: { size?: number; variant?: LogoVariant }) {
   const id = `lg-${variant}`;
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} role="img" aria-label="Bubblemap logo">

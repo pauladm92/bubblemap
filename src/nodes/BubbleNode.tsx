@@ -35,8 +35,9 @@ const RADIUS: Partial<Record<Shape, string>> = {
   circle: '50%',
 };
 
-function BubbleNodeView({ data, selected }: NodeProps<BubbleNodeT>) {
-  const { bubbleTypes, view } = useChart();
+function BubbleNodeView({ id, data, selected: isSelected }: NodeProps<BubbleNodeT>) {
+  const { bubbleTypes, view, readingId } = useChart();
+  const selected = isSelected || readingId === id;
   const connecting = useConnection((c) => c.inProgress);
   const type = bubbleTypes.find((t) => t.id === data.typeId);
   const size = type?.size ?? 'medium';
